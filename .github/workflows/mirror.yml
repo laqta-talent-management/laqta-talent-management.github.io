@@ -1,0 +1,66 @@
+name: Rebuild the read-only mirror
+
+# The mirror is a snapshot, so it has to be taken again on a schedule. Every run
+# crawls the live site, rebuilds the static copy and publishes it. Nothing here
+# touches the live site: every request is a GET.
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'   # 00:23, 06:23, 12:23, 18:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Crawl the live board
+        run: python3 mirror.py site
+
+      - name: What was captured
+        run: |
+          du -sh site
+          find site -type f | wc -l
+          cat site/last-refresh.txt
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      # A run every six hours also keeps the repository active, which is what
+      # stops GitHub disabling a scheduled workflow after a long quiet spell.
+      - name: Record the refresh
+        run: |
+          cp site/last-refresh.txt last-refresh.txt
+          git config user.name 'mirror bot'
+          git config user.email 'mirror@laqta-talent-management.github.io'
+          git add last-refresh.txt
+          git diff --cached --quiet || git commit -m "refresh $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
