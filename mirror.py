@@ -219,7 +219,7 @@ def main():
         text = body.decode("utf-8", "replace")
         if ref.endswith(".js"):
             text = patch_bundle(text)
-            ids.update(re.findall(r'\{id:"([^"]+)",name:"', text))
+            ids.update(re.findall(r'\{id:"([^"]+)"[^}]{0,500}?photos:\[', text))
         assets |= asset_paths(text)
         assets.discard(ref)
         write(ref, text.encode("utf-8"))
@@ -282,7 +282,17 @@ def main():
     log("live photographs: %d" % len(photo_jobs))
 
     # The build's own photographs and stylesheets.
-    asset_list = sorted(assets)
+    # The board's cards are drawn from /thumbs/<name>.webp and .jpg, where <name> is
+    # the photograph's asset name without the build hash. They are the pictures a
+    # visitor actually sees on the board, so they have to be here too.
+    thumbs = set()
+    for a in assets:
+        m = re.match(r"^/assets/(.+)-[A-Za-z0-9_-]{8}\.(jpg|jpeg|png)$", a)
+        if m:
+            thumbs.add("/thumbs/%s.webp" % m.group(1))
+            thumbs.add("/thumbs/%s.jpg" % m.group(1))
+
+    asset_list = sorted(assets | thumbs)
     if LIMIT:
         asset_list = asset_list[: LIMIT * 20]
 
