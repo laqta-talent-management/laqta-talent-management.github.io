@@ -153,7 +153,22 @@ NOTE = """
 """ % {"origin": ORIGIN, "origin_json": json.dumps(ORIGIN)}
 
 
+def rewrite_resources(html):
+    """Anything the page loads must come from this host, never from the live one.
+
+    The prerendered model pages carry a real <img> whose src is absolute on the
+    live host, so an outage there would leave a hole in the mirror exactly where
+    the photograph should be.
+    """
+    html = re.sub(re.escape(ORIGIN) + r"/api/pub/([0-9A-Za-z_-]+)/(\d+)",
+                  MIRROR + r"/api/pub/\1/\2.jpg", html)
+    for prefix in ("/assets/", "/thumbs/", "/og.png", "/ltm-icon", "/manifest", "/favicon"):
+        html = html.replace(ORIGIN + prefix, MIRROR + prefix)
+    return html
+
+
 def process_html(html, canonical_path=None):
+    html = rewrite_resources(html)
     # The mirror must never be verified as the site in Search Console.
     html = re.sub(r'\s*<meta name="google-site-verification"[^>]*>', "", html)
     # noindex, and the live site's canonical left untouched.
