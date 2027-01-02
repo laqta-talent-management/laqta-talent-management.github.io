@@ -1,4 +1,4 @@
-built 2027-01-01T19:10:53Z from https://laqta-talent-management.pages.dev
+built 2027-01-02T01:24:26Z from https://laqta-talent-management.pages.dev
 model pages 354
 files 4213
 bytes 341229765
